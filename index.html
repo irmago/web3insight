@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InsightNet — Web3 认知反馈网络</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090c10;
+    --surface: #0f1318;
+    --surface2: #161c24;
+    --border: #1e2730;
+    --accent: #00e5a0;
+    --accent2: #0088ff;
+    --accent3: #ff6b35;
+    --text: #e8edf2;
+    --muted: #5a6572;
+    --muted2: #8a96a3;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID BG */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* LAYOUT */
+  .app { position: relative; z-index: 1; display: flex; height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    padding: 0 24px 24px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.5px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .nav { padding: 16px 0; flex: 1; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    font-size: 13px;
+    color: var(--muted2);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.3px;
+    border-left: 2px solid transparent;
+  }
+
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(0,229,160,0.05); }
+
+  .nav-icon { width: 16px; height: 16px; opacity: 0.8; }
+
+  .role-toggle {
+    margin: 0 16px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    display: flex;
+  }
+
+  .role-btn {
+    flex: 1;
+    padding: 6px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: all 0.2s;
+    color: var(--muted2);
+  }
+
+  .role-btn.active { background: var(--accent); color: #000; font-weight: 500; }
+
+  .wallet-box {
+    margin: 0 16px;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted2);
+  }
+
+  .wallet-addr { color: var(--accent); font-size: 11px; margin-top: 2px; }
+
+  /* MAIN */
+  .main { flex: 1; overflow-y: auto; padding: 32px; }
+
+  /* PAGE */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-header {
+    margin-bottom: 32px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .page-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 28px;
+    letter-spacing: -0.5px;
+  }
+
+  .page-subtitle { color: var(--muted2); font-size: 13px; margin-top: 4px; }
+
+  /* STATS ROW */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.green::before { background: var(--accent); }
+  .stat-card.blue::before { background: var(--accent2); }
+  .stat-card.orange::before { background: var(--accent3); }
+  .stat-card.purple::before { background: #a855f7; }
+
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat-value { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 28px; margin: 8px 0 4px; }
+  .stat-delta { font-size: 12px; color: var(--accent); }
+
+  /* CARDS GRID */
+  .cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 32px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--muted2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* SURVEY CARDS */
+  .survey-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .survey-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .survey-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .survey-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0; transition: 0.2s; }
+  .survey-card:hover::before { opacity: 1; }
+
+  .survey-logo {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .survey-info { flex: 1; }
+  .survey-name { font-weight: 500; font-size: 15px; margin-bottom: 4px; }
+  .survey-meta { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted2); }
+
+  .survey-tags { display: flex; gap: 6px; margin-top: 8px; }
+
+  .tag {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    border: 1px solid;
+  }
+
+  .tag.builder { border-color: #00e5a040; color: var(--accent); background: rgba(0,229,160,0.08); }
+  .tag.defi { border-color: #0088ff40; color: var(--accent2); background: rgba(0,136,255,0.08); }
+  .tag.infra { border-color: #ff6b3540; color: var(--accent3); background: rgba(255,107,53,0.08); }
+  .tag.gov { border-color: #a855f740; color: #a855f7; background: rgba(168,85,247,0.08); }
+
+  .survey-reward {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .reward-amount {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--accent);
+  }
+
+  .reward-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--surface2);
+    border-radius: 2px;
+    margin-top: 12px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  .progress-info { display: flex; justify-content: space-between; margin-top: 4px; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  /* BTN */
+  .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    font-weight: 500;
+  }
+
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #00ffb3; transform: translateY(-1px); }
+  .btn-outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn-outline:hover { background: rgba(0,229,160,0.1); }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+  /* LEVEL BADGE */
+  .level-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.3);
+    color: var(--accent);
+  }
+
+  .level-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  /* ABILITY CHART */
+  .ability-grid { display: flex; flex-direction: column; gap: 10px; }
+
+  .ability-row { display: flex; align-items: center; gap: 12px; }
+  .ability-name { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted2); width: 80px; flex-shrink: 0; }
+  .ability-bar { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .ability-fill { height: 100%; border-radius: 3px; }
+  .ability-score { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted2); width: 30px; text-align: right; }
+
+  /* DASHBOARD - INSIGHT */
+  .insight-section { margin-bottom: 24px; }
+  .insight-title { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+  .sentiment-bars { display: flex; gap: 8px; align-items: flex-end; height: 60px; }
+  .sent-bar { flex: 1; border-radius: 4px 4px 0 0; position: relative; cursor: default; transition: opacity 0.2s; }
+  .sent-bar:hover { opacity: 0.8; }
+  .sent-label { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); white-space: nowrap; }
+
+  .keyword-cloud { display: flex; flex-wrap: wrap; gap: 8px; }
+  .keyword {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    cursor: default;
+    transition: all 0.2s;
+  }
+  .keyword:hover { border-color: var(--accent); color: var(--accent); }
+  .keyword.hot { background: rgba(0,229,160,0.1); border-color: rgba(0,229,160,0.4); color: var(--accent); }
+
+  .opinion-list { display: flex; flex-direction: column; gap: 8px; }
+  .opinion-item { padding: 10px 14px; background: var(--surface2); border-radius: 8px; font-size: 13px; border-left: 3px solid; }
+  .opinion-item.positive { border-color: var(--accent); }
+  .opinion-item.negative { border-color: var(--accent3); }
+  .opinion-item.neutral { border-color: var(--muted); }
+  .opinion-meta { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* SURVEY ANSWER VIEW */
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 16px;
+  }
+
+  .q-number { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); margin-bottom: 8px; }
+  .q-text { font-size: 16px; font-weight: 500; margin-bottom: 20px; line-height: 1.5; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+
+  .option {
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s;
+    background: var(--surface2);
+  }
+
+  .option:hover { border-color: var(--accent); background: rgba(0,229,160,0.05); }
+  .option.selected { border-color: var(--accent); background: rgba(0,229,160,0.1); color: var(--accent); }
+
+  .textarea-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    resize: vertical;
+    min-height: 100px;
+    transition: border-color 0.2s;
+  }
+
+  .textarea-input:focus { outline: none; border-color: var(--accent); }
+
+  /* NOTIFICATION */
+  .notif {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 13px;
+    z-index: 1000;
+    transform: translateX(120%);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    min-width: 250px;
+  }
+
+  .notif.show { transform: translateX(0); }
+  .notif-title { font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+  .notif-body { color: var(--muted2); font-size: 12px; }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    width: 560px;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+
+  .modal-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 22px; margin-bottom: 24px; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-label { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block; }
+
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    transition: border-color 0.2s;
+  }
+
+  .form-input:focus { outline: none; border-color: var(--accent); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+
+  /* BADGE SUCCESS */
+  .success-anim {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .check-circle {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: rgba(0,229,160,0.15);
+    border: 2px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    margin-bottom: 16px;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  @keyframes popIn { from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1} }
+
+  .xp-gained { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 32px; color: var(--accent); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--border); margin: 24px 0; }
+
+  /* WALLET CARDS */
+  .wallet-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+
+  .wallet-card {
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .wallet-card.reward { background: rgba(0,229,160,0.05); border-color: rgba(0,229,160,0.2); }
+  .wallet-card.org { background: rgba(0,136,255,0.05); border-color: rgba(0,136,255,0.2); }
+
+  .wc-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+  .wc-amount { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 22px; }
+  .wc-amount.green { color: var(--accent); }
+  .wc-amount.blue { color: var(--accent2); }
+
+  /* XP BAR */
+  .xp-section { margin-bottom: 20px; }
+  .xp-info { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .xp-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #00b3ff); border-radius: 4px; width: 67%; transition: width 1s ease; }
+
+  /* FADE IN */
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeInUp 0.4s ease forwards; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="logo">Insight<span>Net</span></div>
+    
+    <div style="padding:16px 16px 8px;">
+      <div class="role-toggle">
+        <div class="role-btn active" onclick="switchRole('answer', this)">回答方</div>
+        <div class="role-btn" onclick="switchRole('ask', this)">提问方</div>
+      </div>
+    </div>
+
+    <div class="nav">
+      <div class="nav-item active" onclick="navigate('discover', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M10 6L7 9M7 9L6 10M7 9L9 8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        发现问卷
+      </div>
+      <div class="nav-item" onclick="navigate('profile', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M3 13c0-2.76 2.24-5 5-5s5 2.24 5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        我的画像
+      </div>
+      <div class="nav-item" onclick="navigate('dashboard', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="2" y="9" width="3" height="5" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="6.5" y="5" width="3" height="9" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="11" y="2" width="3" height="12" rx="1" stroke="currentColor" stroke-width="1.3"/></svg>
+        洞察报告
+      </div>
+      <div class="nav-item" onclick="navigate('publish', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.5v5M5.5 8h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        发布问卷
+      </div>
+    </div>
+
+    <div class="wallet-box">
+      <div>已连接钱包</div>
+      <div class="wallet-addr">0x4A9c...3fB2</div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- DISCOVER PAGE -->
+    <div class="page active" id="page-discover">
+      <div class="page-header">
+        <div>
+          <div class="page-title">发现问卷</div>
+          <div class="page-subtitle">根据你的能力画像，为你匹配最相关的调研任务</div>
+        </div>
+        <div class="level-badge">
+          <div class="level-dot"></div>
+          Lv.4 · Builder
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card green">
+          <div class="stat-label">本月已完成</div>
+          <div class="stat-value">23</div>
+          <div class="stat-delta">↑ 8 vs 上月</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-label">累计奖励</div>
+          <div class="stat-value">847</div>
+          <div class="stat-delta">USDC</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-label">精品回答</div>
+          <div class="stat-value">6</div>
+          <div class="stat-delta">质量分 94/100</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-label">DAO分红待领</div>
+          <div class="stat-value">32</div>
+          <div class="stat-delta">USDC · 可领取</div>
+        </div>
+      </div>
+
+      <div class="survey-list">
+        <div class="survey-card fade-in" onclick="openSurvey('eth')" style="animation-delay:0s">
+          <div class="survey-logo" style="background:rgba(98,126,234,0.15);color:#627eea">ETH</div>
+          <div class="survey-info">
+            <div class="survey-name">Ethereum FIP-7829 升级意见收集</div>
+            <div class="survey-meta">发布方: Ethereum Foundation · 截止: 3天后 · 12题</div>
+            <div class="survey-tags">
+              <span class="tag builder">Builder</span>
+              <span class="tag gov">Governance</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:73%"></div></div>
+            <div class="progress-info"><span>730/1000 份</span><span>AI匹配度 96%</span></div>
+          </div>
+          <div class="survey-reward">
+            <div class="reward-amount">8.5</div>
+            <div class="reward-label">USDC/份</div>
+          </div>
+        </div>
+
+        <div class="survey-card fade-in" onclick="openSurvey('fil')" style="animation-delay:0.05s">
+          <div class="survey-logo" style="background:rgba(0,210,110,0.15);color:#00d26a">FIL</div>
+          <div class="survey-info">
+            <div class="survey-name">Filecoin 存储市场用户体验调研</div>
+            <div class="survey-meta">发布方: Filecoin Foundation · 截止: 7天后 · 8题</div>
+            <div class="survey-tags">
+              <span class="tag infra">Infra</span>
+              <span class="tag builder">Builder</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:41%"></div></div>
+            <div class="progress-info"><span>410/1000 份</span><span>AI匹配度 88%</span></div>
+          </div>
+          <div class="survey-reward">
+            <div class="reward-amount">6.0</div>
+            <div class="reward-label">USDC/份</div>
+          </div>
+        </div>
+
+        <div class="survey-card fade-in" onclick="openSurvey('arb')" style="animation-delay:0.1s">
+          <div class="survey-logo" style="background:rgba(0,136,255,0.15);color:var(--accent2)">ARB</div>
+          <div class="survey-info">
+            <div class="survey-name">Arbitrum DeFi用户需求调研 Q1</div>
+            <div class="survey-meta">发布方: Arbitrum DAO · 截止: 14天后 · 10题</div>
+            <div class="survey-tags">
+              <span class="tag defi">DeFi</span>
+              <span class="tag gov">Governance</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:28%"></div></div>
+            <div class="progress-info"><span>280/1000 份</span><span>AI匹配度 79%</span></div>
+          </div>
+          <div class="survey-reward">
+            <div class="reward-amount">5.0</div>
+            <div class="reward-label">USDC/份</div>
+          </div>
+        </div>
+
+        <div class="survey-card fade-in" style="animation-delay:0.15s;opacity:0.6;cursor:default" title="暂不符合你的能力标签">
+          <div class="survey-logo" style="background:rgba(168,85,247,0.15);color:#a855f7">SOL</div>
+          <div class="survey-info">
+            <div class="survey-name">Solana 生态开发者调研</div>
+            <div class="survey-meta">发布方: Solana Foundation · 截止: 5天后 · 15题</div>
+            <div class="survey-tags">
+              <span class="tag builder">Builder</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:55%"></div></div>
+            <div class="progress-info"><span>550/1000 份</span><span>AI匹配度 42% · 超出能力边界</span></div>
+          </div>
+          <div class="survey-reward">
+            <div class="reward-amount" style="color:var(--muted2)">7.0</div>
+            <div class="reward-label">USDC/份</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE PAGE -->
+    <div class="page" id="page-profile">
+      <div class="page-header">
+        <div>
+          <div class="page-title">我的能力画像</div>
+          <div class="page-subtitle">由 AI 根据你的链上行为 + 回答历史生成</div>
+        </div>
+        <div class="level-badge"><div class="level-dot"></div>Lv.4 · Builder</div>
+      </div>
+
+      <div class="wallet-cards">
+        <div class="wallet-card reward">
+          <div class="wc-label">回答方余额 (Reward Wallet)</div>
+          <div class="wc-amount green">847.50 USDC</div>
+        </div>
+        <div class="wallet-card org">
+          <div class="wc-label">提问方预算 (Org Budget)</div>
+          <div class="wc-amount blue">2,000.00 USDC</div>
+        </div>
+      </div>
+
+      <div class="xp-section card">
+        <div class="card-title">经验值进度</div>
+        <div class="xp-info">
+          <span style="font-family:'DM Mono',monospace;font-size:13px">Lv.4 Builder <span style="color:var(--muted2)">→ Lv.5 Expert</span></span>
+          <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent)">6,700 / 10,000 XP</span>
+        </div>
+        <div class="xp-bar"><div class="xp-fill"></div></div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-top:8px">升至 Lv.5 后分红权重 +40%，可参与 DAO 治理投票</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-title">能力标签</div>
+          <div class="ability-grid">
+            <div class="ability-row">
+              <div class="ability-name">L1/L2 协议</div>
+              <div class="ability-bar"><div class="ability-fill" style="width:85%;background:linear-gradient(90deg,var(--accent),#00b3ff)"></div></div>
+              <div class="ability-score">85</div>
+            </div>
+            <div class="ability-row">
+              <div class="ability-name">DeFi 协议</div>
+              <div class="ability-bar"><div class="ability-fill" style="width:72%;background:linear-gradient(90deg,var(--accent2),#6c63ff)"></div></div>
+              <div class="ability-score">72</div>
+            </div>
+            <div class="ability-row">
+              <div class="ability-name">存储/基础设施</div>
+              <div class="ability-bar"><div class="ability-fill" style="width:68%;background:linear-gradient(90deg,var(--accent3),#ff9500)"></div></div>
+              <div class="ability-score">68</div>
+            </div>
+            <div class="ability-row">
+              <div class="ability-name">治理/DAO</div>
+              <div class="ability-bar"><div class="ability-fill" style="width:61%;background:linear-gradient(90deg,#a855f7,#6c63ff)"></div></div>
+              <div class="ability-score">61</div>
+            </div>
+            <div class="ability-row">
+              <div class="ability-name">NFT/游戏</div>
+              <div class="ability-bar"><div class="ability-fill" style="width:30%;background:linear-gradient(90deg,var(--muted),var(--muted2))"></div></div>
+              <div class="ability-score">30</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">回答质量统计</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:13px;color:var(--muted2)">有效率</span>
+              <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--accent)">94.2%</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:13px;color:var(--muted2)">精品率</span>
+              <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--accent2)">26.1%</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:13px;color:var(--muted2)">平均完成时间</span>
+              <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px">4.2 分钟</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:13px;color:var(--muted2)">AI 质量分</span>
+              <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:#a855f7">94 / 100</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <div class="page-title">洞察报告</div>
+          <div class="page-subtitle">Ethereum FIP-7829 · 730份回收 · AI 自动分析</div>
+        </div>
+        <button class="btn btn-outline btn-sm">导出报告</button>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card green">
+          <div class="stat-label">回收问卷</div>
+          <div class="stat-value">730</div>
+          <div class="stat-delta">/ 1000 目标</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-label">有效率</div>
+          <div class="stat-value">96%</div>
+          <div class="stat-delta">行业均值 71%</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-label">精品回答</div>
+          <div class="stat-value">84</div>
+          <div class="stat-delta">11.5%</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-label">平均完成</div>
+          <div class="stat-value">5.1m</div>
+          <div class="stat-delta">认真度高</div>
+        </div>
+      </div>
+
+      <div class="cards-grid">
+        <div class="card">
+          <div class="insight-title">情感分布</div>
+          <div class="sentiment-bars" style="margin-bottom:24px">
+            <div class="sent-bar" style="height:80%;background:rgba(0,229,160,0.7)"><span class="sent-label">支持 54%</span></div>
+            <div class="sent-bar" style="height:30%;background:rgba(255,107,53,0.7)"><span class="sent-label">反对 21%</span></div>
+            <div class="sent-bar" style="height:36%;background:rgba(90,101,114,0.6)"><span class="sent-label">中立 25%</span></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="insight-title" style="margin-top:16px">关键词聚类</div>
+          <div class="keyword-cloud">
+            <span class="keyword hot">gas 优化</span>
+            <span class="keyword hot">安全性</span>
+            <span class="keyword hot">去中心化</span>
+            <span class="keyword">验证者激励</span>
+            <span class="keyword">EIP-4844</span>
+            <span class="keyword">L2 兼容</span>
+            <span class="keyword hot">开发者体验</span>
+            <span class="keyword">质押比例</span>
+            <span class="keyword">时间线</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="insight-title">精品观点提炼 · AI 摘要</div>
+          <div class="opinion-list">
+            <div class="opinion-item positive">
+              这次升级对 L2 的 gas 结构改善明显，Rollup 开发者普遍支持
+              <div class="opinion-meta">来源: 84 份精品回答 · 正向情感</div>
+            </div>
+            <div class="opinion-item negative">
+              时间节点过于激进，测试网阶段不够充分，存在安全风险
+              <div class="opinion-meta">来源: 23 份精品回答 · 负向情感</div>
+            </div>
+            <div class="opinion-item neutral">
+              对质押机制的影响目前还不明确，需要更多经济模型说明
+              <div class="opinion-meta">来源: 19 份精品回答 · 中性提问</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="insight-title">受众画像分布</div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">
+          <div style="text-align:center;padding:12px;background:var(--surface2);border-radius:8px">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--accent)">38%</div>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px">Lv.4+ Builder</div>
+          </div>
+          <div style="text-align:center;padding:12px;background:var(--surface2);border-radius:8px">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--accent2)">27%</div>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px">DeFi User</div>
+          </div>
+          <div style="text-align:center;padding:12px;background:var(--surface2);border-radius:8px">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--accent3)">19%</div>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px">Validator</div>
+          </div>
+          <div style="text-align:center;padding:12px;background:var(--surface2);border-radius:8px">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:#a855f7">11%</div>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px">DAO 治理</div>
+          </div>
+          <div style="text-align:center;padding:12px;background:var(--surface2);border-radius:8px">
+            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;color:var(--muted2)">5%</div>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px">其他</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PUBLISH PAGE -->
+    <div class="page" id="page-publish">
+      <div class="page-header">
+        <div>
+          <div class="page-title">发布问卷</div>
+          <div class="page-subtitle">设定目标 · 选定受众 · AI 自动分发</div>
+        </div>
+        <div style="font-family:'DM Mono',monospace;font-size:12px;padding:6px 14px;border:1px solid var(--accent2);border-radius:6px;color:var(--accent2)">Business · 已订阅</div>
+      </div>
+
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-title">基础设置</div>
+          <div class="form-group">
+            <label class="form-label">问卷标题</label>
+            <input class="form-input" type="text" placeholder="e.g. ETH FIP-7829 升级意见收集" value="Filecoin SP 激励机制调研 2025 Q1">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">目标份数</label>
+              <input class="form-input" type="number" placeholder="1000" value="500">
+            </div>
+            <div class="form-group">
+              <label class="form-label">截止时间</label>
+              <input class="form-input" type="text" placeholder="14天" value="14天">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">奖励池 (USDC)</label>
+            <input class="form-input" type="number" placeholder="500" value="3000">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">目标受众</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+            <div class="tag builder" style="cursor:pointer;padding:6px 12px;font-size:12px;background:rgba(0,229,160,0.15)" onclick="this.style.opacity=this.style.opacity=='0.4'?'1':'0.4'">✓ Builder</div>
+            <div class="tag defi" style="cursor:pointer;padding:6px 12px;font-size:12px" onclick="this.style.opacity=this.style.opacity=='0.4'?'1':'0.4'">DeFi User</div>
+            <div class="tag infra" style="cursor:pointer;padding:6px 12px;font-size:12px;background:rgba(255,107,53,0.15)" onclick="this.style.opacity=this.style.opacity=='0.4'?'1':'0.4'">✓ Infra/SP</div>
+            <div class="tag gov" style="cursor:pointer;padding:6px 12px;font-size:12px" onclick="this.style.opacity=this.style.opacity=='0.4'?'1':'0.4'">DAO 治理</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">最低等级要求</label>
+            <select class="form-input">
+              <option>Lv.2+ (基础)</option>
+              <option selected>Lv.3+ (推荐)</option>
+              <option>Lv.4+ (严格)</option>
+              <option>Lv.5+ (专家)</option>
+            </select>
+          </div>
+          <div style="padding:12px;background:rgba(0,229,160,0.05);border:1px solid rgba(0,229,160,0.2);border-radius:8px;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2)">
+            预计匹配用户: <span style="color:var(--accent);font-size:13px">~2,400</span> 人符合条件
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">题目编辑</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="padding:12px 16px;background:var(--surface2);border-radius:8px;display:flex;align-items:center;gap:12px">
+            <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent);width:24px">Q1</span>
+            <span style="flex:1;font-size:13px">你目前在 Filecoin 生态中扮演什么角色？</span>
+            <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">单选题</span>
+          </div>
+          <div style="padding:12px 16px;background:var(--surface2);border-radius:8px;display:flex;align-items:center;gap:12px">
+            <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent);width:24px">Q2</span>
+            <span style="flex:1;font-size:13px">对新的 SP 激励机制，你的整体评价是？</span>
+            <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">评分题</span>
+          </div>
+          <div style="padding:12px 16px;background:var(--surface2);border-radius:8px;display:flex;align-items:center;gap:12px">
+            <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent);width:24px">Q3</span>
+            <span style="flex:1;font-size:13px">你认为当前最需要改进的是哪个方面？</span>
+            <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">开放题</span>
+          </div>
+          <div style="padding:10px 16px;border:1px dashed var(--border);border-radius:8px;text-align:center;cursor:pointer;color:var(--muted);font-family:'DM Mono',monospace;font-size:12px" onclick="showNotif('添加题目', '可添加单选、多选、评分、开放题四种类型')">
+            + 添加题目
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:12px">
+        <button class="btn btn-outline">预览</button>
+        <button class="btn btn-primary" onclick="showNotif('🎉 问卷已发布', '已进入AI分发队列，预计6小时内开始收到回答')">发布问卷</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- SURVEY ANSWER MODAL -->
+<div class="modal-overlay" id="survey-modal">
+  <div class="modal" id="survey-content">
+    <!-- dynamic -->
+  </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif">
+  <div class="notif-title" id="notif-title">通知</div>
+  <div class="notif-body" id="notif-body"></div>
+</div>
+
+<script>
+  // NAV
+  function navigate(page, el) {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-'+page).classList.add('active');
+  }
+
+  // ROLE
+  function switchRole(role, el) {
+    document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    if (role === 'ask') {
+      showNotif('切换为提问方模式', '可发布问卷和查看洞察报告');
+    } else {
+      showNotif('切换为回答方模式', '可查看和回答匹配到的问卷');
+    }
+  }
+
+  // NOTIF
+  let notifTimer;
+  function showNotif(title, body) {
+    clearTimeout(notifTimer);
+    document.getElementById('notif-title').textContent = title;
+    document.getElementById('notif-body').textContent = body;
+    const n = document.getElementById('notif');
+    n.classList.add('show');
+    notifTimer = setTimeout(() => n.classList.remove('show'), 3000);
+  }
+
+  // SURVEYS
+  const surveys = {
+    eth: {
+      name: 'Ethereum FIP-7829 升级意见收集',
+      org: 'Ethereum Foundation',
+      reward: '8.5 USDC',
+      questions: [
+        { type: 'single', text: '你对 FIP-7829 中提出的新 gas 结构改革是否了解？', options: ['非常了解，跟踪了完整讨论', '大致了解核心内容', '简单了解过', '第一次听说'] },
+        { type: 'single', text: '你认为这次升级对 L2 Rollup 开发者的影响？', options: ['显著利好，明确支持', '有一定帮助，但担心兼容性', '影响中性', '可能带来额外成本'] },
+        { type: 'open', text: '你认为这次升级在哪些方面还需要完善？请详细说明。' },
+      ]
+    },
+    fil: {
+      name: 'Filecoin 存储市场用户体验调研',
+      org: 'Filecoin Foundation',
+      reward: '6.0 USDC',
+      questions: [
+        { type: 'single', text: '你目前在 Filecoin 生态中的角色是？', options: ['存储提供商 (SP)', '存储客户', '开发者/Builder', '投资者/观察者'] },
+        { type: 'single', text: '对当前 Filecoin 存储市场效率的评价？', options: ['非常满意', '基本满意', '一般', '有明显问题'] },
+        { type: 'open', text: '你认为 Filecoin 存储市场最需要改进的是什么？' },
+      ]
+    },
+    arb: {
+      name: 'Arbitrum DeFi 用户需求调研 Q1',
+      org: 'Arbitrum DAO',
+      reward: '5.0 USDC',
+      questions: [
+        { type: 'single', text: '你在 Arbitrum 上最常使用的 DeFi 类型是？', options: ['DEX 交易', '借贷协议', '流动性挖矿', '衍生品'] },
+        { type: 'single', text: 'Arbitrum 目前 gas 费用对你的体验影响？', options: ['几乎无影响', '可接受', '偶尔困扰', '严重影响使用频率'] },
+        { type: 'open', text: '你希望 Arbitrum DAO 在 2025 Q1 优先关注哪些方向？' },
+      ]
+    }
+  };
+
+  let currentSurvey = null;
+  let currentQ = 0;
+  let answers = {};
+
+  function openSurvey(id) {
+    if (id === 'arb') { showNotif('能力匹配中', '此问卷匹配度79%，已为你开放'); }
+    currentSurvey = surveys[id];
+    currentQ = 0;
+    answers = {};
+    renderQuestion();
+    document.getElementById('survey-modal').classList.add('active');
+  }
+
+  function renderQuestion() {
+    const s = currentSurvey;
+    const q = s.questions[currentQ];
+    const total = s.questions.length;
+    const progress = ((currentQ) / total * 100).toFixed(0);
+    
+    let questionHtml = '';
+    if (q.type === 'single') {
+      questionHtml = `<div class="options">${q.options.map((o,i) => `
+        <div class="option ${answers[currentQ]===i?'selected':''}" onclick="selectOption(${i})">${o}</div>
+      `).join('')}</div>`;
+    } else {
+      questionHtml = `<textarea class="textarea-input" placeholder="请输入你的看法..." onchange="answers[${currentQ}]=this.value">${answers[currentQ]||''}</textarea>`;
+    }
+
+    document.getElementById('survey-content').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2)">${s.org}</div>
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px;margin-top:2px">${s.name}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent)">奖励</div>
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:var(--accent)">${s.reward}</div>
+        </div>
+      </div>
+      <div class="progress-bar" style="margin-bottom:4px"><div class="progress-fill" style="width:${progress}%"></div></div>
+      <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:24px">${currentQ + 1} / ${total} 题</div>
+      <div class="q-number">Q${currentQ + 1}</div>
+      <div class="q-text">${q.text}</div>
+      ${questionHtml}
+      <div style="display:flex;justify-content:space-between;margin-top:24px">
+        <button class="btn btn-outline btn-sm" onclick="${currentQ > 0 ? 'prevQ()' : 'closeModal()'}">${currentQ > 0 ? '← 上一题' : '关闭'}</button>
+        <button class="btn btn-primary btn-sm" onclick="nextQ()">${currentQ < total - 1 ? '下一题 →' : '提交问卷 ✓'}</button>
+      </div>
+    `;
+  }
+
+  function selectOption(i) {
+    answers[currentQ] = i;
+    renderQuestion();
+  }
+
+  function nextQ() {
+    if (currentQ < currentSurvey.questions.length - 1) {
+      currentQ++;
+      renderQuestion();
+    } else {
+      submitSurvey();
+    }
+  }
+
+  function prevQ() {
+    currentQ--;
+    renderQuestion();
+  }
+
+  function submitSurvey() {
+    document.getElementById('survey-content').innerHTML = `
+      <div class="success-anim">
+        <div class="check-circle">✓</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:22px;margin-bottom:8px">提交成功！</div>
+        <div style="color:var(--muted2);font-size:14px;margin-bottom:20px">AI 正在对你的回答进行质量评分</div>
+        <div class="xp-gained">+ ${Math.floor(Math.random()*300+200)} XP</div>
+        <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);margin-top:4px">经验值</div>
+        <div style="margin-top:16px;padding:12px 20px;background:rgba(0,229,160,0.1);border:1px solid rgba(0,229,160,0.3);border-radius:8px;font-family:'DM Mono',monospace;font-size:13px;color:var(--accent)">
+          预计收到 ${currentSurvey.reward} 奖励
+        </div>
+        <button class="btn btn-outline" style="margin-top:20px" onclick="closeModal()">返回</button>
+      </div>
+    `;
+    setTimeout(() => showNotif('🎉 回答已提交', `AI评分进行中，奖励将在24h内发放`), 500);
+  }
+
+  function closeModal() {
+    document.getElementById('survey-modal').classList.remove('active');
+  }
+
+  // Click outside to close
+  document.getElementById('survey-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>
